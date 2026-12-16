@@ -29,6 +29,10 @@ def validate(line: str) -> str:
         raise ValueError("entry must be exactly one line")
     if not line.strip():
         raise ValueError("entry must not be empty or only whitespace")
+    if line != line.strip():
+        raise ValueError("entry must not have leading/trailing whitespace")
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in line):
+        raise ValueError("entry must not contain control characters")
     if not 1 <= len(line) <= MAX_CHARS:
         raise ValueError(
             f"entry must be 1 to {MAX_CHARS} characters, got {len(line)}"
@@ -52,8 +56,16 @@ def output_path() -> str:
         return os.path.join(local_dir, "entry.txt")
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args not in ([], ["--check"]):
+        print("usage: main.py [--check]", file=sys.stderr)
+        return 2
     line = validate(LINE)
+    if args == ["--check"]:
+        # Dry-run gate check: validate and report without touching output.
+        print(f"ok: {len(line)} characters, one line: {line}")
+        return 0
     path = output_path()
     # Write with no trailing newline so the file holds exactly one line.
     with open(path, "w", encoding="utf-8", newline="") as handle:
